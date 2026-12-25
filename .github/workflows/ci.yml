@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * 0" # weekly, to notice when new releases of the dependencies break something
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_MANAGED_PYTHON: "1"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - run: uv venv
+      - run: uv pip install -e . --group dev
+      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync ruff check src tests
+      - run: uv run --no-sync mypy
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      # uv builds the wheel from the sdist, checking both packaging paths
+      - run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distributions
+          path: dist/*
+          if-no-files-found: error
+
+  test:
+    name: Test (${{ matrix.os }} py${{ matrix.python-version }}${{ matrix.name }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        extra: ["--extra train"]
+        resolution: [highest]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.13"
+            extra: ""
+            resolution: highest
+            name: " prediction only"
+          - os: ubuntu-latest
+            python-version: "3.11"
+            extra: "--extra train"
+            resolution: lowest-direct
+            name: " oldest dependencies"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - uses: actions/download-artifact@v8
+        with:
+          name: distributions
+          path: dist
+      - run: uv venv
+      # separate from the wheel, because lowest-direct does not apply to the dependencies of a wheel
+      - name: Install Dependencies
+        run: uv pip install --resolution ${{ matrix.resolution }} -r pyproject.toml ${{ matrix.extra }} --group test
+      # the wheel is tested, not the checkout, so that files missing from it are noticed
+      - name: Install Built Wheel
+        shell: bash
+        run: uv pip install dist/*.whl
+      - name: Test
+        run: uv run --no-sync pytest -v --color=yes --cov --cov-report=term

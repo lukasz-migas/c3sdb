@@ -1,3 +1,136 @@
 [build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/c3sdb", "/tests", "/README.md", "/LICENSE.txt"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/c3sdb"]
+
+# https://peps.python.org/pep-0621/
+[project]
+name = "c3sdb"
+# kept static (not read from git tags) so that installing from a GitHub archive link works
+version = "3.0.0"
+description = "C3SDB (Combined Collision Cross Section DataBase) + ML-based CCS prediction"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Dylan H. Ross" }]
+maintainers = [{ name = "Lukasz G. Migas" }]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=2",
+    "rdkit>=2024.9.1",
+]
+
+[project.optional-dependencies]
+# building the database, training the model and plotting its accuracy
+train = [
+    "matplotlib>=3.9",
+    "requests>=2.31",
+    "scikit-learn>=1.5",
+]
+
+[project.urls]
+homepage = "https://github.com/lukasz-migas/c3sdb"
+repository = "https://github.com/lukasz-migas/c3sdb"
+upstream = "https://github.com/dylanhross/c3sdb"
+
+[dependency-groups]
+test = ["pytest>=8.2", "pytest-cov>=5"]
+lint = ["mypy", "ruff", "types-requests"]
+dev = [
+    "c3sdb[train]",
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+
+# https://docs.astral.sh/ruff/
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["analysis"]
+
+[tool.ruff.lint]
+extend-select = [
+    "F",     # Pyflakes
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "UP",    # pyupgrade
+    "I",     # isort
+    "S",     # flake8-bandit
+    "D",     # pydocstyle
+    "BLE",   # flake8-blind-exception
+    "B",     # flake8-bugbear
+    "A",     # flake8-builtins
+    "C4",    # flake8-comprehensions
+    "ISC",   # flake8-implicit-str-concat
+    "PIE",   # flake8-pie
+    "SIM",   # flake8-simplify
+    "PYI",   # flake8-pyi
+    "Q",     # flake8-quotes
+    "RET",   # flake8-return
+    "TID",   # flake8-tidy-imports
+    "ICN",   # flake8-import-conventions
+    "RUF",   # ruff specific rules
+    "NPY",   # numpy specific rules
+    "FURB",  # refurb
+]
+extend-ignore = [
+    "D100", # Missing docstring in public module
+    "D107", # Missing docstring in __init__
+    "D203", # 1 blank line required before class docstring
+    "D212", # Multi-line docstring summary should start at the first line
+    "D213", # Multi-line docstring summary should start at the second line
+    "D401", # First line should be in imperative mood
+    "D413", # Missing blank line after last section
+    "D416", # Section name should end with a colon
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/c3sdb/build_utils/*" = ["D205", "D400", "D415"]  # summaries that span several lines
+"tests/*" = ["D", "S"]
+
+# https://docs.pytest.org/en/stable/reference/customize.html
+[tool.pytest.ini_options]
+minversion = "8.2"
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+filterwarnings = ["error", "ignore::DeprecationWarning"]
+
+# https://mypy.readthedocs.io/en/stable/config_file.html
+[tool.mypy]
+files = "src/**/*.py"
+strict = true
+disallow_any_generics = false
+disallow_subclassing_any = false
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "rdkit.*"]
+ignore_missing_imports = true
+
+# https://coverage.readthedocs.io/en/latest/config.html
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:"]
+
+[tool.coverage.run]
+source = ["c3sdb"]
+relative_files = true
+
+[tool.coverage.paths]
+source = ["src/c3sdb", "**/site-packages/c3sdb"]
