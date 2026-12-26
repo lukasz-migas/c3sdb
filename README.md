@@ -54,6 +54,8 @@ structure.
   other types of molecules.
 - Molecules that are missing, cannot be parsed or have a net charge give NaN. Use the neutral structure and select the
   ion with the adduct.
+- Salts and other structures with several fragments also give NaN. Remove the counterion first, for example use `CCN`
+  instead of `CCN.Cl`.
 - RDKit 2026.9 changed how it counts the rings of cyclodextrins, so their predictions depend on the RDKit version.
 
 

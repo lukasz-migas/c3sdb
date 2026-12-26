@@ -19,7 +19,8 @@ def predict_ccs(smiles: Sequence[str], adducts: str | Sequence[str], *, model: C
         SMILES of the neutral molecules
     adducts : str or sequence of str
         adduct of each molecule, or a single adduct that is used for all of them. Must be among
-        ``c3sdb.SUPPORTED_ADDUCTS``. Predictions for ``[M+K]+`` are much less accurate than for the other adducts.
+        ``c3sdb.SUPPORTED_ADDUCTS``. ``[M+NH4]+``, ``[M+HCOO]-`` and ``[M+CH3COO]-`` were almost only measured
+        for lipids, do not rely on their predictions for other types of molecules.
     model : CCSModel, optional
         model to use instead of the one shipped with this package
 
@@ -27,7 +28,7 @@ def predict_ccs(smiles: Sequence[str], adducts: str | Sequence[str], *, model: C
     -------
     ccs : array of float
         predicted CCS (in square angstrom), in the order of the inputs. NaN where the SMILES is missing, cannot be
-        parsed or has a net charge.
+        parsed, has a net charge or consists of several fragments (such as a salt).
 
     Raises
     ------
@@ -54,7 +55,8 @@ def predict_ccs(smiles: Sequence[str], adducts: str | Sequence[str], *, model: C
     rows, mzs, mqns = [], [], []
     for row, (s, adduct) in enumerate(zip(smiles, adducts, strict=True)):
         molecule = descriptors[s]
-        if molecule is not None and molecule.charge == 0:
+        # the m/z and MQNs of a salt would include its counterion
+        if molecule is not None and molecule.charge == 0 and molecule.n_fragments == 1:
             rows.append(row)
             mzs.append(molecule.mass + ADDUCT_MASS_SHIFTS[adduct])
             mqns.append(molecule.mqns)
