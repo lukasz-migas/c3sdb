@@ -34,6 +34,9 @@ def build_database(db_path: str | Path, *, online: bool = False, cache_path: str
     """
     if online and cache_path is None:
         raise ValueError("A cache_path is needed to save the structures that are found online")
+    if online:
+        import requests  # before the existing database is overwritten, because it is an optional dependency
+
     create_db(str(db_path))
     with closing(sqlite3.connect(db_path)) as con:
         cur = con.cursor()
@@ -43,8 +46,6 @@ def build_database(db_path: str | Path, *, online: bool = False, cache_path: str
         has_cache = cache_path is not None and Path(cache_path).is_file()
         cache = load_smiles_search_cache(str(cache_path) if has_cache else None)
         if online and cache_path is not None:
-            import requests
-
             try:
                 with requests.Session() as session:
                     n_smiles, n_requests = add_smiles_to_db(cur, session, cache)

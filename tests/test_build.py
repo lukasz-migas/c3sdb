@@ -1,6 +1,7 @@
 import json
 import re
 import sqlite3
+import sys
 from contextlib import closing
 
 import pytest
@@ -78,6 +79,15 @@ def test_unknown_dataset():
 def test_online_needs_cache(tmp_path):
     with pytest.raises(ValueError, match="cache_path"):
         build_database(tmp_path / "C3S.db", online=True)
+
+
+def test_online_without_requests_keeps_database(tmp_path, monkeypatch):
+    path = tmp_path / "C3S.db"
+    path.write_bytes(b"existing")
+    monkeypatch.setitem(sys.modules, "requests", None)  # makes the import fail
+    with pytest.raises(ImportError):
+        build_database(path, online=True, cache_path=tmp_path / "cache.json")
+    assert path.read_bytes() == b"existing"
 
 
 @pytest.mark.parametrize(

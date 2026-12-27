@@ -15,6 +15,8 @@ CAFFEINE = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
 SHIPPED = [137.6145, 142.1974]
 GLUCOSE = "OCC1OC(O)C(O)C(O)C1O"
 CHOLINE = "C[N+](C)(C)CCO"
+ETHYLAMINE_HCL = "CCN.Cl"
+SODIUM_ACETATE = "CC(=O)[O-].[Na+]"
 
 
 def test_matches_original_release(data_dir):
@@ -65,7 +67,7 @@ def test_single_adduct_is_used_for_all_molecules():
     )
 
 
-@pytest.mark.parametrize("missing", ["not a molecule", "", None, float("nan"), CHOLINE])
+@pytest.mark.parametrize("missing", ["not a molecule", "", None, float("nan"), CHOLINE, ETHYLAMINE_HCL, SODIUM_ACETATE])
 def test_unusable_molecules_are_nan(missing):
     expected = c3sdb.predict_ccs([CAFFEINE], "[M+H]+")[0]
     ccs = c3sdb.predict_ccs([missing, CAFFEINE, missing], "[M+H]+")

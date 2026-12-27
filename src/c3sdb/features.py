@@ -35,11 +35,12 @@ class Descriptors(NamedTuple):
 
     mass: float
     charge: int
+    n_fragments: int
     mqns: list[int]
 
 
 def compute_descriptors(smiles: str) -> Descriptors | None:
-    """Compute monoisotopic mass, net charge and MQNs of a molecule.
+    """Compute monoisotopic mass, net charge, number of disconnected fragments and MQNs of a molecule.
 
     Parameters
     ----------
@@ -56,7 +57,12 @@ def compute_descriptors(smiles: str) -> Descriptors | None:
     mol = Chem.MolFromSmiles(smiles)
     if mol is None or mol.GetNumAtoms() == 0:
         return None
-    return Descriptors(CalcExactMolWt(mol), Chem.GetFormalCharge(mol), list(MQNs_(mol)))
+    return Descriptors(
+        mass=CalcExactMolWt(mol),
+        charge=Chem.GetFormalCharge(mol),
+        n_fragments=len(Chem.GetMolFrags(mol)),
+        mqns=list(MQNs_(mol)),
+    )
 
 
 def compute_mqns(smiles: str) -> list[int] | None:
